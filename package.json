@@ -44,7 +44,8 @@
     "build:demo": "vite build --outDir demo-dist",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build && npm test"
   },
   "peerDependencies": {
     "react": "^19.0.0"
