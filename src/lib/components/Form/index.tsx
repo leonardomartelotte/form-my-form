@@ -5,82 +5,19 @@ import Input from "./Input";
 import MultiSelect from "./MultiSelect";
 import Option from "./Option";
 import Select from "./Select";
-import type {
-  FormColors,
-  FormField,
-  FormMessages,
-  FormProps,
-  FormSetup,
-  FormValue,
-  FormValues,
-  InputFormField,
-} from "../../types";
-
-const defaultColors: FormColors = {
-  formBackground: "#eeeeee",
-  formBorder: "#cccccc",
-  text: "#222222",
-  mutedText: "#666666",
-  fieldBackground: "#ffffff",
-  fieldText: "#222222",
-  fieldBorder: "#cccccc",
-  primary: "#087ea4",
-  primaryText: "#ffffff",
-  error: "#d32f2f",
-  dropdownBackground: "#ffffff",
-};
-
-const defaultMessages: FormMessages = {
-  required: "This field is required.",
-  invalid: "Enter a valid value.",
-  general: "Please check the required fields.",
-  selectPlaceholder: "Select an option",
-  multiSelectPlaceholder: "Select options",
-};
-
-const getInputFields = (fields: FormSetup["fields"]) =>
-  fields
-    .flatMap((group) => (Array.isArray(group) ? group : [group]))
-    .filter((field): field is InputFormField => field.kind !== "button");
-
-const getFieldError = (
-  field: InputFormField,
-  value: FormValue | undefined,
-  messages: FormMessages,
-) => {
-  if (field.isRequired) {
-    const isEmpty = Array.isArray(value)
-      ? value.length === 0
-      : typeof value !== "string" || value.trim().length === 0;
-    if (isEmpty) return field.errorMessage ?? messages.required;
-  }
-
-  if (
-    field.kind === "text" &&
-    field.regexPattern &&
-    typeof value === "string" &&
-    value.length > 0
-  ) {
-    field.regexPattern.lastIndex = 0;
-    if (!field.regexPattern.test(value)) {
-      return field.errorMessage ?? messages.invalid;
-    }
-  }
-  return undefined;
-};
-
-const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
-  typeof value === "object" &&
-  value !== null &&
-  typeof (value as PromiseLike<unknown>).then === "function";
-
-const toCssVariables = (colors: FormColors) =>
-  Object.fromEntries(
-    Object.entries(colors).map(([name, value]) => [
-      `--form-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-      value,
-    ]),
-  ) as CSSProperties;
+import {
+  cloneValues,
+  getFieldError,
+  getInputFields,
+  isPromiseLike,
+  resolveMessages,
+  shouldValidateOnChange,
+  toCssVariables,
+  validateAll,
+  withFieldError,
+} from "../../core";
+import type { FieldErrors } from "../../core";
+import type { FormField, FormProps, FormValue, FormValues } from "../../types";
 
 export default function Form(props: FormProps) {
   const { setup, initialValues } = props;
@@ -88,25 +25,21 @@ export default function Form(props: FormProps) {
   const validateOn = setup.validateOn ?? "change";
 
   const [formData, setFormData] = useState<FormValues>(initialValues ?? {});
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [generalError, setGeneralError] = useState("");
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const titleId = useId();
 
   const fields = useMemo(() => getInputFields(setup.fields), [setup.fields]);
-  const messages: FormMessages = {
-    ...defaultMessages,
-    ...(setup.generalErrorMessage && { general: setup.generalErrorMessage }),
-    ...setup.messages,
-  };
-  const colorStyles = toCssVariables({ ...defaultColors, ...setup.colors });
+  const messages = resolveMessages(setup);
+  const colorStyles = toCssVariables(setup) as CSSProperties;
 
   // Compare by content so an inline `initialValues` object does not reset the
   // form on every parent render.
   const initialValuesKey = JSON.stringify(initialValues ?? {});
   useEffect(() => {
-    setFormData(JSON.parse(initialValuesKey) as FormValues);
+    setFormData(cloneValues(JSON.parse(initialValuesKey) as FormValues));
     setFieldErrors({});
     setGeneralError("");
     setSubmitAttempted(false);
@@ -116,18 +49,16 @@ export default function Form(props: FormProps) {
     const field = fields.find((candidate) => candidate.name === name);
     if (!field) return;
     const error = getFieldError(field, value, messages);
-    setFieldErrors((currentErrors) => {
-      if (currentErrors[name] === error) return currentErrors;
-      const nextErrors = { ...currentErrors };
-      if (error) nextErrors[name] = error;
-      else delete nextErrors[name];
-      return nextErrors;
-    });
+    setFieldErrors((currentErrors) =>
+      withFieldError(currentErrors, name, error),
+    );
   };
 
   const handleChange = (name: string, value: FormValue) => {
     setFormData((currentData) => ({ ...currentData, [name]: value }));
-    if (validateOn === "change" || submitAttempted || fieldErrors[name]) {
+    if (
+      shouldValidateOnChange(validateOn, submitAttempted, name in fieldErrors)
+    ) {
       validateField(name, value);
     }
   };
@@ -140,11 +71,7 @@ export default function Form(props: FormProps) {
     event.preventDefault();
     if (submitting) return;
 
-    const nextErrors: Record<string, string> = {};
-    fields.forEach((field) => {
-      const error = getFieldError(field, formData[field.name], messages);
-      if (error) nextErrors[field.name] = error;
-    });
+    const nextErrors = validateAll(fields, formData, messages);
 
     setSubmitAttempted(true);
     setFieldErrors(nextErrors);

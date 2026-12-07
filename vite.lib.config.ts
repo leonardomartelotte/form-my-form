@@ -5,13 +5,17 @@ export default defineConfig({
   plugins: [react()],
   build: {
     lib: {
-      entry: "src/lib/index.ts",
+      entry: {
+        index: "src/lib/index.ts",
+        vue: "src/lib/vue/index.ts",
+      },
       formats: ["es", "cjs"],
-      fileName: (format) => (format === "es" ? "index.js" : "index.cjs"),
+      fileName: (format, entryName) =>
+        `${entryName}.${format === "es" ? "js" : "cjs"}`,
       cssFileName: "style",
     },
     rollupOptions: {
-      external: ["react", "react/jsx-runtime"],
+      external: ["react", "react/jsx-runtime", "vue"],
     },
   },
 });

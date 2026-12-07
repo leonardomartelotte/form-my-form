@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { ButtonField } from "../../types";
 
 interface ButtonProps {
@@ -12,7 +13,7 @@ export default function Button({ field, submitting }: ButtonProps) {
       className="fmf-button"
       disabled={submitting}
       id={field.id}
-      style={field.design}
+      style={field.design as CSSProperties | undefined}
       type="submit"
     >
       {submitting ? (field.submittingCaption ?? field.caption) : field.caption}

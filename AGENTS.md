@@ -2,7 +2,7 @@
 
 ## Project overview
 
-`form-my-form` is a React 19 form component library. The reusable component and public TypeScript API live in `src/lib/`; `src/App.tsx` is the local demo. Vite builds the library and demo, and TypeScript emits the package declarations.
+`form-my-form` is a form component library for React 19 and Vue 3. Shared types live in `src/lib/types.ts` and framework-agnostic logic (validation, messages, colors) in `src/lib/core.ts`. The React component lives in `src/lib/components/` (entry `src/lib/index.ts`) and the Vue component in `src/lib/vue/` (entry `src/lib/vue/index.ts`, published as `form-my-form/vue`). `src/App.tsx` is the local React demo. Vite builds the library and demo, and TypeScript emits the package declarations.
 
 ## Development commands
 
@@ -14,8 +14,9 @@
 ## Implementation guidance
 
 - Write all source code, comments, documentation, and user-facing strings in English.
-- Use TypeScript and React function components. Keep public component and configuration types exported from `src/lib/index.ts`.
-- Add or update tests when changing validation, field interactions, submission data, or color behavior.
+- Use TypeScript, React function components, and Vue components written with `defineComponent` and render functions (no SFC build step). Keep public configuration types exported from both `src/lib/index.ts` and `src/lib/vue/index.ts`.
+- Put behavior that both frameworks need in `src/lib/core.ts`, and keep the React and Vue components rendering the same markup, classes, and ARIA attributes. Shared types must not import from `react` or `vue`.
+- Add or update tests for both frameworks when changing validation, field interactions, submission data, or color behavior.
 - Keep the library stylesheet in `src/lib/index.css`. Consumers import the published stylesheet separately with `import "form-my-form/style.css"`.
 - Keep `FormColors`, the component's CSS custom properties, the examples, and README color reference aligned when changing theme tokens.
 - Treat field `kind` as a discriminant and validate form data without evaluating strings or constructing executable code.
@@ -23,6 +24,6 @@
 
 ## Package boundaries
 
-- React is a peer dependency; do not bundle React in the published library.
+- React and Vue are optional peer dependencies; do not bundle either in the published library, and never import one framework from the other's entry.
 - Only `dist/` and `README.md` are included in the npm package.
-- The package exports ESM, CommonJS, TypeScript declarations, and `./style.css`.
+- The package exports ESM, CommonJS, and TypeScript declarations for `.` (React) and `./vue`, plus `./style.css`.

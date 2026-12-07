@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import { errorId, labelId } from "../../core";
 
-export const errorId = (fieldId: string) => `${fieldId}-error`;
-export const labelId = (fieldId: string) => `${fieldId}-label`;
+export { errorId, labelId };
 
 /** Common props received by every input field component. */
 export interface FieldProps<TField, TValue> {

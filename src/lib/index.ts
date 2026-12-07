@@ -11,6 +11,7 @@ export type {
   FormOption,
   FormProps,
   FormSetup,
+  FormStyle,
   FormSubmitHandler,
   FormValue,
   FormValues,
@@ -19,5 +20,6 @@ export type {
   OptionField,
   SelectField,
   TextField,
+  TextInputType,
   ValidateOn,
 } from "./types";

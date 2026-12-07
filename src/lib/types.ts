@@ -1,4 +1,29 @@
-import type { CSSProperties, HTMLInputTypeAttribute } from "react";
+/** Input `type` values for text fields. */
+export type TextInputType =
+  | "color"
+  | "date"
+  | "datetime-local"
+  | "email"
+  | "month"
+  | "number"
+  | "password"
+  | "search"
+  | "tel"
+  | "text"
+  | "time"
+  | "url"
+  | "week"
+  | (string & {});
+
+type CssPropertyName = {
+  [Key in keyof CSSStyleDeclaration]: CSSStyleDeclaration[Key] extends string
+    ? Key
+    : never;
+}[keyof CSSStyleDeclaration] &
+  string;
+
+/** Inline styles written as camelCase CSS properties, e.g. `{ fontWeight: 600 }`. */
+export type FormStyle = Partial<Record<CssPropertyName, string | number>>;
 
 export interface FormColors {
   formBackground: string;
@@ -33,7 +58,7 @@ interface BaseField {
 
 export interface TextField extends BaseField {
   kind: "text";
-  type: HTMLInputTypeAttribute;
+  type: TextInputType;
   placeholder?: string;
   regexPattern?: RegExp;
 }
@@ -62,7 +87,7 @@ export interface ButtonField {
   caption: string;
   /** Caption shown while an asynchronous submit handler is running. */
   submittingCaption?: string;
-  design?: CSSProperties;
+  design?: FormStyle;
 }
 
 export type FormField =

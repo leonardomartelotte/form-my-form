@@ -2,11 +2,11 @@
 
 [![npm version](https://img.shields.io/npm/v/form-my-form)](https://www.npmjs.com/package/form-my-form)
 
-`form-my-form` is a customizable form component for React 19, written in TypeScript. It supports text inputs, selects, multi-selects, radio groups, grouped fields, labels, configurable validation timing, translatable messages, async submission, and a configurable color palette.
+`form-my-form` is a customizable form component for React 19 and Vue 3 (including Nuxt), written in TypeScript. Both versions share the same configuration, validation, and styles. It supports text inputs, selects, multi-selects, radio groups, grouped fields, labels, configurable validation timing, translatable messages, async submission, and a configurable color palette.
 
 ## Requirements
 
-- React 19
+- React 19, or Vue 3.5 or newer
 - Node.js 20.19 or newer for local development
 
 ## Installation
@@ -15,10 +15,17 @@
 npm install form-my-form
 ```
 
-Import the component and its stylesheet:
+React and Vue are optional peer dependencies: install the one your app uses. Import the component and its stylesheet:
 
 ```tsx
+// React
 import { Form } from "form-my-form";
+import "form-my-form/style.css";
+```
+
+```ts
+// Vue and Nuxt
+import { Form } from "form-my-form/vue";
 import "form-my-form/style.css";
 ```
 
@@ -150,9 +157,46 @@ Put fields in an array to display them side by side. The `colors` property accep
 
 Any omitted color uses the built-in default. `FormSetup`, `FormColors`, `FormField`, `FormMessages`, `FormValues`, and the other public types are exported for typed configuration and submit handlers.
 
+## Vue and Nuxt
+
+The Vue component takes the same `setup` and `initialValues`. Bind the submit handler with `@submit`; as in React, returning a promise keeps the button disabled until it settles.
+
+```vue
+<script setup lang="ts">
+import { Form } from "form-my-form/vue";
+import type { FormSetup, FormValues } from "form-my-form/vue";
+import "form-my-form/style.css";
+
+const setup: FormSetup = {
+  title: "Register",
+  fields: [
+    {
+      kind: "text",
+      type: "email",
+      id: "email",
+      name: "email",
+      label: "Email",
+      isRequired: true,
+    },
+    { kind: "button", id: "submit", caption: "Register" },
+  ],
+};
+
+async function handleSubmit(data: FormValues) {
+  await $fetch("/api/register", { method: "POST", body: data });
+}
+</script>
+
+<template>
+  <Form :setup="setup" @submit="handleSubmit" />
+</template>
+```
+
+In Nuxt you can also load the stylesheet globally in `nuxt.config.ts` with `css: ["form-my-form/style.css"]`. The component renders on the server; field ids come from your `setup`, so the markup matches on hydration.
+
 ## Submitting
 
-`onSubmit` receives the values keyed by each field's `name` once every field is valid. Multi-select values are arrays of strings; empty fields are left out.
+`onSubmit` (`@submit` in Vue) receives the values keyed by each field's `name` once every field is valid. Multi-select values are arrays of strings; empty fields are left out.
 
 If `onSubmit` returns a promise, the submit button is disabled (and shows `submittingCaption`, when set) until the promise settles, and further submits are ignored. Handle request errors inside your handler: a rejected promise re-enables the button and is re-thrown.
 

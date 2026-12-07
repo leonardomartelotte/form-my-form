@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FocusEvent, KeyboardEvent } from "react";
 import type { MultiSelectField } from "../../types";
 import useClickOutside from "../../composables/useClickOutside";
+import {
+  moveOptionFocus,
+  optionsId as getOptionsId,
+  toggleValue,
+} from "../../core";
 import FieldShell, { errorId, labelId } from "./FieldShell";
 import type { FieldProps } from "./FieldShell";
 
@@ -24,7 +29,7 @@ export default function MultiSelect({
   const optionsRef = useRef<HTMLDivElement>(null);
   const closeDropdown = useCallback(() => setDropdownOpen(false), []);
   const placeholder = field.placeholder ?? defaultPlaceholder;
-  const optionsId = `${field.id}-options`;
+  const optionsId = getOptionsId(field.id);
 
   useClickOutside(containerRef, closeDropdown);
 
@@ -36,11 +41,7 @@ export default function MultiSelect({
   }, [dropdownOpen, focusFirstOption]);
 
   const toggleOption = (event: ChangeEvent<HTMLInputElement>) => {
-    const optionValue = event.currentTarget.value;
-    const nextValue = value.includes(optionValue)
-      ? value.filter((selected) => selected !== optionValue)
-      : [...value, optionValue];
-    onChange(field.name, nextValue);
+    onChange(field.name, toggleValue(value, event.currentTarget.value));
   };
 
   const handleTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -54,12 +55,7 @@ export default function MultiSelect({
   const handleOptionsKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();
-    const inputs = Array.from(
-      event.currentTarget.querySelectorAll<HTMLInputElement>("input"),
-    );
-    const current = inputs.findIndex((input) => input === event.target);
-    const step = event.key === "ArrowDown" ? 1 : -1;
-    inputs[(current + step + inputs.length) % inputs.length]?.focus();
+    moveOptionFocus(event.currentTarget, event.target, event.key);
   };
 
   const handleContainerKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
