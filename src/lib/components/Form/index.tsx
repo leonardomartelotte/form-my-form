@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import Button from "./Button";
 import Input from "./Input";
 import MultiSelect from "./MultiSelect";
 import Option from "./Option";
 import Select from "./Select";
-import type { FormColors, FormField, FormProps, FormValues } from "../../types";
+import type {
+  FormColors,
+  FormField,
+  FormMessages,
+  FormProps,
+  FormSetup,
+  FormValue,
+  FormValues,
+  InputFormField,
+} from "../../types";
 
 const defaultColors: FormColors = {
   formBackground: "#eeeeee",
@@ -21,21 +30,29 @@ const defaultColors: FormColors = {
   dropdownBackground: "#ffffff",
 };
 
-const getFields = (fields: FormProps["setup"]["fields"]) =>
-  fields.flatMap((group) => (Array.isArray(group) ? group : [group]));
+const defaultMessages: FormMessages = {
+  required: "This field is required.",
+  invalid: "Enter a valid value.",
+  general: "Please check the required fields.",
+  selectPlaceholder: "Select an option",
+  multiSelectPlaceholder: "Select options",
+};
+
+const getInputFields = (fields: FormSetup["fields"]) =>
+  fields
+    .flatMap((group) => (Array.isArray(group) ? group : [group]))
+    .filter((field): field is InputFormField => field.kind !== "button");
 
 const getFieldError = (
-  field: FormField,
-  value: string | string[] | undefined,
+  field: InputFormField,
+  value: FormValue | undefined,
+  messages: FormMessages,
 ) => {
-  const message =
-    ("errorMessage" in field ? field.errorMessage : undefined) ??
-    "This field is required.";
-  if ("isRequired" in field && field.isRequired) {
+  if (field.isRequired) {
     const isEmpty = Array.isArray(value)
       ? value.length === 0
       : typeof value !== "string" || value.trim().length === 0;
-    if (isEmpty) return message;
+    if (isEmpty) return field.errorMessage ?? messages.required;
   }
 
   if (
@@ -45,128 +62,177 @@ const getFieldError = (
     value.length > 0
   ) {
     field.regexPattern.lastIndex = 0;
-    if (!field.regexPattern.test(value)) return message;
+    if (!field.regexPattern.test(value)) {
+      return field.errorMessage ?? messages.invalid;
+    }
   }
   return undefined;
 };
 
-export default function Form({
-  setup,
-  initialValues,
-  submittedData,
-}: FormProps) {
-  const [formData, setFormData] = useState<FormValues>(initialValues ?? {});
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [generalError, setGeneralError] = useState("");
-  const fields = useMemo(() => getFields(setup.fields), [setup.fields]);
-  const colors = { ...defaultColors, ...setup.colors };
-  useEffect(() => {
-    setFormData(initialValues ?? {});
-    setFieldErrors({});
-    setGeneralError("");
-  }, [initialValues]);
-  const colorStyles = Object.fromEntries(
+const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as PromiseLike<unknown>).then === "function";
+
+const toCssVariables = (colors: FormColors) =>
+  Object.fromEntries(
     Object.entries(colors).map(([name, value]) => [
       `--form-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
       value,
     ]),
   ) as CSSProperties;
 
-  const handleChange = (name: string, value: string | string[]) => {
+export default function Form(props: FormProps) {
+  const { setup, initialValues } = props;
+  const submitHandler = props.onSubmit ?? props.submittedData;
+  const validateOn = setup.validateOn ?? "change";
+
+  const [formData, setFormData] = useState<FormValues>(initialValues ?? {});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [generalError, setGeneralError] = useState("");
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const titleId = useId();
+
+  const fields = useMemo(() => getInputFields(setup.fields), [setup.fields]);
+  const messages: FormMessages = {
+    ...defaultMessages,
+    ...(setup.generalErrorMessage && { general: setup.generalErrorMessage }),
+    ...setup.messages,
+  };
+  const colorStyles = toCssVariables({ ...defaultColors, ...setup.colors });
+
+  // Compare by content so an inline `initialValues` object does not reset the
+  // form on every parent render.
+  const initialValuesKey = JSON.stringify(initialValues ?? {});
+  useEffect(() => {
+    setFormData(JSON.parse(initialValuesKey) as FormValues);
+    setFieldErrors({});
+    setGeneralError("");
+    setSubmitAttempted(false);
+  }, [initialValuesKey]);
+
+  const validateField = (name: string, value: FormValue | undefined) => {
+    const field = fields.find((candidate) => candidate.name === name);
+    if (!field) return;
+    const error = getFieldError(field, value, messages);
+    setFieldErrors((currentErrors) => {
+      if (currentErrors[name] === error) return currentErrors;
+      const nextErrors = { ...currentErrors };
+      if (error) nextErrors[name] = error;
+      else delete nextErrors[name];
+      return nextErrors;
+    });
+  };
+
+  const handleChange = (name: string, value: FormValue) => {
     setFormData((currentData) => ({ ...currentData, [name]: value }));
-    const field = fields.find(
-      (candidate) => "name" in candidate && candidate.name === name,
-    );
-    if (field) {
-      const error = getFieldError(field, value);
-      setFieldErrors((currentErrors) => {
-        const nextErrors = { ...currentErrors };
-        if (error) nextErrors[name] = error;
-        else delete nextErrors[name];
-        return nextErrors;
-      });
+    if (validateOn === "change" || submitAttempted || fieldErrors[name]) {
+      validateField(name, value);
     }
+  };
+
+  const handleBlur = (name: string) => {
+    if (validateOn === "blur") validateField(name, formData[name]);
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const nextErrors: Record<string, string> = {};
+    if (submitting) return;
 
+    const nextErrors: Record<string, string> = {};
     fields.forEach((field) => {
-      if ("name" in field) {
-        const error = getFieldError(field, formData[field.name]);
-        if (error) nextErrors[field.name] = error;
-      }
+      const error = getFieldError(field, formData[field.name], messages);
+      if (error) nextErrors[field.name] = error;
     });
 
+    setSubmitAttempted(true);
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      setGeneralError(
-        setup.generalErrorMessage ?? "Please check the required fields.",
-      );
+      setGeneralError(messages.general);
       return;
     }
 
     setGeneralError("");
-    submittedData(formData);
+    const result = submitHandler?.(formData);
+    if (isPromiseLike(result)) {
+      setSubmitting(true);
+      const done = () => setSubmitting(false);
+      result.then(done, (error: unknown) => {
+        done();
+        throw error;
+      });
+    }
   };
 
   const renderField = (field: FormField) => {
+    if (field.kind === "button") {
+      return <Button field={field} key={field.id} submitting={submitting} />;
+    }
+
+    const value = formData[field.name];
+    const shared = {
+      error: fieldErrors[field.name],
+      onBlur: handleBlur,
+      onChange: handleChange,
+    };
+    const stringValue = typeof value === "string" ? value : "";
+
     switch (field.kind) {
       case "text":
         return (
-          <Input
-            error={fieldErrors[field.name]}
-            field={field}
-            key={field.id}
-            onChange={handleChange}
-            value={String(formData[field.name] ?? "")}
-          />
+          <Input {...shared} key={field.id} field={field} value={stringValue} />
         );
       case "select":
         return (
           <Select
-            field={field}
+            {...shared}
             key={field.id}
-            onChange={handleChange}
-            value={String(formData[field.name] ?? "")}
+            defaultPlaceholder={messages.selectPlaceholder}
+            field={field}
+            value={stringValue}
           />
         );
-      case "multi-select": {
-        const value = formData[field.name];
+      case "multi-select":
         return (
           <MultiSelect
-            field={field}
+            {...shared}
             key={field.id}
-            onChange={handleChange}
+            defaultPlaceholder={messages.multiSelectPlaceholder}
+            field={field}
             value={Array.isArray(value) ? value : []}
           />
         );
-      }
       case "option":
         return (
           <Option
-            field={field}
+            {...shared}
             key={field.id}
-            onChange={handleChange}
-            value={String(formData[field.name] ?? "")}
+            field={field}
+            value={stringValue}
           />
         );
-      case "button":
-        return <Button field={field} key={field.id} />;
     }
   };
 
   return (
-    <div className="form-div" style={colorStyles}>
-      <div className="title-div">
-        <h2 className="title">{setup.title}</h2>
-        {setup.subtitle && <p className="subtitle">{setup.subtitle}</p>}
+    <div className="fmf-form" style={colorStyles}>
+      <div className="fmf-header">
+        <h2 className="fmf-title" id={titleId}>
+          {setup.title}
+        </h2>
+        {setup.subtitle && <p className="fmf-subtitle">{setup.subtitle}</p>}
       </div>
-      <form noValidate onSubmit={handleSubmit}>
+      <form
+        aria-busy={submitting}
+        aria-labelledby={titleId}
+        className="fmf-body"
+        noValidate
+        onSubmit={handleSubmit}
+      >
         {setup.fields.map((group, index) =>
           Array.isArray(group) ? (
-            <div className="field-group" key={`group-${index}`}>
+            <div className="fmf-field-group" key={`group-${index}`}>
               {group.map(renderField)}
             </div>
           ) : (
@@ -175,7 +241,7 @@ export default function Form({
         )}
       </form>
       {generalError && (
-        <p className="field-error-message" role="alert">
+        <p className="fmf-error fmf-form-error" role="alert">
           {generalError}
         </p>
       )}

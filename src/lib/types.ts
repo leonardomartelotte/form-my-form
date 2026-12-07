@@ -24,7 +24,10 @@ export interface FormOption {
 interface BaseField {
   id: string;
   name: string;
+  /** Visible label rendered above the field. */
+  label?: string;
   isRequired?: boolean;
+  /** Replaces the default required and invalid-format messages for this field. */
   errorMessage?: string;
 }
 
@@ -57,26 +60,71 @@ export interface ButtonField {
   kind: "button";
   id: string;
   caption: string;
+  /** Caption shown while an asynchronous submit handler is running. */
+  submittingCaption?: string;
   design?: CSSProperties;
 }
 
 export type FormField =
   TextField | SelectField | MultiSelectField | OptionField | ButtonField;
 
+export type InputFormField = Exclude<FormField, ButtonField>;
 export type FormFieldGroup = FormField | FormField[];
 export type FormValue = string | string[];
 export type FormValues = Record<string, FormValue>;
 
+/**
+ * When fields are validated before submission.
+ * - `change`: on every change (default).
+ * - `blur`: when focus leaves the field.
+ * - `submit`: only on submit.
+ *
+ * After a failed submit, fields are revalidated on every change so errors
+ * clear as soon as they are fixed.
+ */
+export type ValidateOn = "change" | "blur" | "submit";
+
+export interface FormMessages {
+  /** Shown when a required field is empty. */
+  required: string;
+  /** Shown when a text field does not match its `regexPattern`. */
+  invalid: string;
+  /** Shown below the form when submission is blocked by errors. */
+  general: string;
+  /** Default placeholder for select fields. */
+  selectPlaceholder: string;
+  /** Default placeholder for multi-select fields. */
+  multiSelectPlaceholder: string;
+}
+
 export interface FormSetup {
   title: string;
   subtitle?: string;
+  /** @deprecated Use `messages.general` instead. */
   generalErrorMessage?: string;
+  messages?: Partial<FormMessages>;
+  validateOn?: ValidateOn;
   colors?: FormColorOverrides;
   fields: FormFieldGroup[];
 }
 
-export interface FormProps {
+/**
+ * Called with the valid form values. Return a promise to keep the submit
+ * button disabled until it settles.
+ */
+export type FormSubmitHandler = (data: FormValues) => void | Promise<unknown>;
+
+interface BaseFormProps {
   setup: FormSetup;
   initialValues?: FormValues;
-  submittedData: (data: FormValues) => void;
 }
+
+export type FormProps = BaseFormProps &
+  (
+    | { onSubmit: FormSubmitHandler; submittedData?: never }
+    | {
+        /** @deprecated Use `onSubmit` instead. */
+        submittedData: FormSubmitHandler;
+        onSubmit?: never;
+      }
+  );

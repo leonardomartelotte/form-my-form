@@ -1,32 +1,46 @@
 import type { ChangeEvent } from "react";
 import type { SelectField } from "../../types";
+import FieldShell, { errorId } from "./FieldShell";
+import type { FieldProps } from "./FieldShell";
 
-interface SelectProps {
-  field: SelectField;
-  value: string;
-  onChange: (name: string, value: string) => void;
+interface SelectProps extends FieldProps<SelectField, string> {
+  defaultPlaceholder: string;
 }
 
-export default function Select({ field, value, onChange }: SelectProps) {
+export default function Select({
+  field,
+  value,
+  error,
+  onChange,
+  onBlur,
+  defaultPlaceholder,
+}: SelectProps) {
+  const placeholder = field.placeholder ?? defaultPlaceholder;
   const handleChange = (event: ChangeEvent<HTMLSelectElement>) => {
     onChange(field.name, event.currentTarget.value);
   };
 
   return (
-    <select
-      aria-required={field.isRequired}
-      className="select-field"
-      id={field.id}
-      name={field.name}
-      onChange={handleChange}
-      value={value}
-    >
-      <option value="">{field.placeholder ?? "Select an option"}</option>
-      {field.options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.text}
-        </option>
-      ))}
-    </select>
+    <FieldShell error={error} fieldId={field.id} label={field.label}>
+      <select
+        aria-describedby={error ? errorId(field.id) : undefined}
+        aria-invalid={Boolean(error)}
+        aria-label={field.label ? undefined : placeholder}
+        aria-required={field.isRequired}
+        className="fmf-select"
+        id={field.id}
+        name={field.name}
+        onBlur={() => onBlur(field.name)}
+        onChange={handleChange}
+        value={value}
+      >
+        <option value="">{placeholder}</option>
+        {field.options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.text}
+          </option>
+        ))}
+      </select>
+    </FieldShell>
   );
 }

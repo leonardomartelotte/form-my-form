@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/form-my-form)](https://www.npmjs.com/package/form-my-form)
 
-`form-my-form` is a customizable form component for React 19, written in TypeScript. It supports text inputs, selects, multi-selects, radio groups, grouped fields, validation, and a configurable color palette.
+`form-my-form` is a customizable form component for React 19, written in TypeScript. It supports text inputs, selects, multi-selects, radio groups, grouped fields, labels, configurable validation timing, translatable messages, async submission, and a configurable color palette.
 
 ## Requirements
 
@@ -43,7 +43,8 @@ import "form-my-form/style.css";
 const setup: FormSetup = {
   title: "Register",
   subtitle: "Create an account",
-  generalErrorMessage: "Please review the form.",
+  validateOn: "blur",
+  messages: { general: "Please review the form." },
   colors: {
     formBackground: "#ffffff",
     formBorder: "#d8e1e8",
@@ -63,7 +64,8 @@ const setup: FormSetup = {
       type: "text",
       id: "name",
       name: "name",
-      placeholder: "Name",
+      label: "Name",
+      placeholder: "Jane Doe",
       isRequired: true,
       regexPattern: /^.{3,}$/,
       errorMessage: "Enter at least three characters.",
@@ -120,16 +122,24 @@ const setup: FormSetup = {
         { text: "Pickup", value: "pickup" },
       ],
     },
-    { kind: "button", id: "submit", caption: "Register" },
+    {
+      kind: "button",
+      id: "submit",
+      caption: "Register",
+      submittingCaption: "Registering…",
+    },
   ],
 };
 
-function handleSubmit(data: FormValues) {
-  console.log(data);
+async function handleSubmit(data: FormValues) {
+  await fetch("/api/register", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 }
 
 export function RegistrationForm() {
-  return <Form setup={setup} submittedData={handleSubmit} />;
+  return <Form setup={setup} onSubmit={handleSubmit} />;
 }
 ```
 
@@ -149,7 +159,59 @@ Put fields in an array to display them side by side. The `colors` property accep
 | `error`              | Validation messages                               |
 | `dropdownBackground` | Multi-select menu                                 |
 
-Any omitted color uses the built-in default. `FormSetup`, `FormColors`, `FormField`, and `FormValues` are exported for typed configuration and submit handlers. Text fields support optional `isRequired` and `regexPattern` validation; the `submittedData` callback receives values keyed by each field's `name`. Multi-select values are arrays of strings.
+Any omitted color uses the built-in default. `FormSetup`, `FormColors`, `FormField`, `FormMessages`, `FormValues`, and the other public types are exported for typed configuration and submit handlers.
+
+## Submitting
+
+`onSubmit` receives the values keyed by each field's `name` once every field is valid. Multi-select values are arrays of strings; empty fields are left out.
+
+If `onSubmit` returns a promise, the submit button is disabled (and shows `submittingCaption`, when set) until the promise settles, and further submits are ignored. Handle request errors inside your handler: a rejected promise re-enables the button and is re-thrown.
+
+`submittedData` is still accepted as a deprecated alias of `onSubmit` and will be removed in the next major version.
+
+## Labels and accessibility
+
+Set `label` on a text, select, or multi-select field to render a visible label linked to the field. Without a label, the placeholder is used as the accessible name. Radio groups use `title` as their legend.
+
+Every field shows its own error message below it and is marked with `aria-invalid` and `aria-describedby`. The multi-select opens with the arrow keys, moves between options with the arrow keys, and closes with Escape.
+
+## Validation
+
+All fields support `isRequired`; text fields also support `regexPattern`. A field's `errorMessage` replaces both default messages for that field.
+
+`validateOn` controls when fields are validated before the first submit:
+
+| Value              | Validates                       |
+| ------------------ | ------------------------------- |
+| `change` (default) | On every change                 |
+| `blur`             | When focus leaves the field     |
+| `submit`           | Only when the form is submitted |
+
+After a failed submit, fields are revalidated on every change so errors clear as soon as they are fixed.
+
+## Messages
+
+Override any built-in text through `messages`, for example to translate the form:
+
+```tsx
+const setup: FormSetup = {
+  title: "Cadastro",
+  messages: {
+    required: "Campo obrigatório.",
+    invalid: "Valor inválido.",
+    general: "Revise os campos destacados.",
+    selectPlaceholder: "Selecione uma opção",
+    multiSelectPlaceholder: "Selecione as opções",
+  },
+  fields: [],
+};
+```
+
+`generalErrorMessage` is still accepted as a deprecated alias of `messages.general`.
+
+## Styling
+
+All class names use the `fmf-` prefix (for example `.fmf-form`, `.fmf-input`, `.fmf-button`, `.fmf-error`), and the stylesheet does not style anything outside the form.
 
 ## Editing existing data
 
@@ -162,14 +224,10 @@ const initialValues: FormValues = {
   interests: ["reading"],
 };
 
-<Form
-  setup={setup}
-  initialValues={initialValues}
-  submittedData={handleSubmit}
-/>;
+<Form setup={setup} initialValues={initialValues} onSubmit={handleSubmit} />;
 ```
 
-For data loaded asynchronously, start with the values you have (or `{}`) and update `initialValues` when the backend response arrives. The form will populate the fields with the new values and clear any previous validation errors.
+For data loaded asynchronously, start with the values you have (or `{}`) and update `initialValues` when the backend response arrives. The form will populate the fields with the new values and clear any previous validation errors. Values are compared by content, so passing an inline object that has the same values on every render does not reset what the user typed.
 
 ## Development
 

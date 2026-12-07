@@ -1,36 +1,11 @@
-:root {
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-* {
+.fmf-form,
+.fmf-form *,
+.fmf-form *::before,
+.fmf-form *::after {
   box-sizing: border-box;
 }
 
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-  padding: 24px;
-  background: #f5f7fa;
-}
-
-.App {
-  width: min(100%, 720px);
-  margin: 0 auto;
-}
-
-.form-div {
+.fmf-form {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -41,29 +16,43 @@ body {
   border-radius: 8px;
 }
 
-.title-div {
+.fmf-header {
   margin-bottom: 8px;
   text-align: center;
 }
 
-.title {
+.fmf-title {
   margin: 0 0 8px;
   font-size: 1.5rem;
 }
 
-.subtitle {
+.fmf-subtitle {
   margin: 0;
   color: var(--form-muted-text);
 }
 
-.field-container {
+.fmf-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fmf-field {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 6px;
   min-width: 0;
 }
 
-.input-field,
-.select-field,
-.multi-select-container {
+.fmf-label {
+  font-weight: 600;
+  text-align: left;
+}
+
+.fmf-input,
+.fmf-select,
+.fmf-multi-select {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -74,34 +63,38 @@ body {
   font: inherit;
 }
 
-.input-field:focus,
-.select-field:focus,
-.multi-select-field:focus-visible,
-.input-button:focus-visible {
+.fmf-input[aria-invalid="true"],
+.fmf-select[aria-invalid="true"],
+.fmf-multi-select--invalid {
+  border-color: var(--form-error);
+}
+
+.fmf-input:focus,
+.fmf-select:focus,
+.fmf-multi-select-trigger:focus-visible,
+.fmf-button:focus-visible {
   outline: 2px solid var(--form-primary);
   outline-offset: 2px;
 }
 
-.field-error-message {
-  margin: 6px 0 0;
+.fmf-error {
+  margin: 0;
   color: var(--form-error);
   font-size: 0.875rem;
   text-align: left;
 }
 
-.field-group {
+.fmf-field-group {
   display: flex;
   gap: 8px;
 }
 
-.multi-select-container {
+.fmf-multi-select {
   position: relative;
-  flex: 1;
-  min-width: 0;
   padding: 0;
 }
 
-.multi-select-field {
+.fmf-multi-select-trigger {
   display: flex;
   width: 100%;
   min-height: 42px;
@@ -116,11 +109,11 @@ body {
   text-align: left;
 }
 
-.rotate-arrow {
+.fmf-arrow--open {
   transform: rotate(180deg);
 }
 
-.multi-select-field-options {
+.fmf-multi-select-options {
   position: absolute;
   z-index: 1;
   top: calc(100% + 4px);
@@ -135,8 +128,8 @@ body {
   box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
 }
 
-.multi-select-label,
-.options-items {
+.fmf-multi-select-option,
+.fmf-option {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -144,17 +137,17 @@ body {
   text-align: left;
 }
 
-.multi-select-label,
-.options-items input {
+.fmf-multi-select-option,
+.fmf-option input {
   cursor: pointer;
 }
 
-.multi-select-label input,
-.options-items input {
+.fmf-multi-select-option input,
+.fmf-option input {
   accent-color: var(--form-primary);
 }
 
-.options-container {
+.fmf-options {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -163,12 +156,12 @@ body {
   border-radius: 5px;
 }
 
-.options-container-title {
+.fmf-options-title {
   padding: 0 4px;
   font-weight: 600;
 }
 
-.input-button {
+.fmf-button {
   width: 100%;
   min-height: 44px;
   padding: 10px 16px;
@@ -181,16 +174,17 @@ body {
   font-weight: 600;
 }
 
-@media (max-width: 520px) {
-  body {
-    padding: 12px;
-  }
+.fmf-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
 
-  .form-div {
+@media (max-width: 520px) {
+  .fmf-form {
     padding: 18px;
   }
 
-  .field-group {
+  .fmf-field-group {
     flex-direction: column;
     gap: 12px;
   }

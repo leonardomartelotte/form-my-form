@@ -4,7 +4,8 @@ import type { FormSetup, FormValues } from "./lib";
 const setup: FormSetup = {
   title: "Create your account",
   subtitle: "Fill in your details to get started.",
-  generalErrorMessage: "Please review the highlighted fields.",
+  validateOn: "blur",
+  messages: { general: "Please review the highlighted fields." },
   colors: {
     formBackground: "#ffffff",
     formBorder: "#d8e1e8",
@@ -24,7 +25,8 @@ const setup: FormSetup = {
       type: "text",
       id: "name",
       name: "name",
-      placeholder: "Full name",
+      label: "Full name",
+      placeholder: "Jane Doe",
       isRequired: true,
       regexPattern: /^.{3,}$/,
       errorMessage: "Enter at least three characters.",
@@ -88,18 +90,21 @@ const setup: FormSetup = {
       kind: "button",
       id: "submit",
       caption: "Create account",
+      submittingCaption: "Creating account…",
     },
   ],
 };
 
-function handleSubmit(data: FormValues) {
+async function handleSubmit(data: FormValues) {
+  // Simulates a request so the demo shows the submitting state.
+  await new Promise((resolve) => setTimeout(resolve, 800));
   console.log("Submitted form data:", data);
 }
 
 export default function App() {
   return (
     <main className="App">
-      <Form setup={setup} submittedData={handleSubmit} />
+      <Form setup={setup} onSubmit={handleSubmit} />
     </main>
   );
 }
