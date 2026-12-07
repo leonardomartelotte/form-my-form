@@ -7,7 +7,7 @@
 ## Requirements
 
 - React 19, or Vue 3.5 or newer
-- Node.js 20.19 or newer for local development
+- Node.js 22 or newer. To work on the library itself, use Node.js 22.22+, 24.15+, or 26+ (see `.nvmrc`); `npm install` stops with an error on other versions.
 
 ## Installation
 

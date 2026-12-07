@@ -6,6 +6,9 @@
 
 ## Development commands
 
+The project supports Node.js 22.22+, 24.15+, and 26+ (enforced by `devEngines`); CI runs on Node 22, 24, and 26. When adding a release line or a dependency with a stricter `engines` range, keep `devEngines`, the CI matrix, `.nvmrc`, and the README in sync.
+
+
 - `npm run dev` starts the Vite demo.
 - `npm test` runs the Vitest suite once.
 - `npm run typecheck` checks the application, library, and tests.
