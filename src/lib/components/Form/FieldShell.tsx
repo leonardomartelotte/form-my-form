@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
-import { errorId, labelId } from "../../core";
+import { dataFlag, errorId, labelId } from "../../core";
+import type { InputFormField } from "../../types";
+import { usePart } from "./appearance";
 
 export { errorId, labelId };
 
@@ -13,7 +15,7 @@ export interface FieldProps<TField, TValue> {
 }
 
 interface FieldShellProps {
-  fieldId: string;
+  field: InputFormField;
   label?: string;
   error?: string;
   children: ReactNode;
@@ -21,21 +23,27 @@ interface FieldShellProps {
 
 /** Wraps a field with its optional visible label and its error message. */
 export default function FieldShell({
-  fieldId,
+  field,
   label,
   error,
   children,
 }: FieldShellProps) {
+  const part = usePart();
   return (
-    <div className="fmf-field">
+    <div
+      {...part("field")}
+      data-invalid={dataFlag(Boolean(error))}
+      data-kind={field.kind}
+      data-required={dataFlag(field.isRequired)}
+    >
       {label && (
-        <label className="fmf-label" htmlFor={fieldId} id={labelId(fieldId)}>
+        <label {...part("label")} htmlFor={field.id} id={labelId(field.id)}>
           {label}
         </label>
       )}
       {children}
       {error && (
-        <p className="fmf-error" id={errorId(fieldId)}>
+        <p {...part("error")} id={errorId(field.id)}>
           {error}
         </p>
       )}

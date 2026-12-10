@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     restoreMocks: true,
+    // Load the library stylesheet so tests can check its tokens.
+    css: { include: [/src\/lib\/index\.css/] },
   },
 });

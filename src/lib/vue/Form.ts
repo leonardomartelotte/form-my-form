@@ -12,6 +12,7 @@ import {
 import type { PropType, StyleValue, VNode } from "vue";
 import {
   cloneValues,
+  dataFlag,
   errorId,
   getFieldError,
   getInputFields,
@@ -19,6 +20,7 @@ import {
   labelId,
   moveOptionFocus,
   optionsId,
+  partProps,
   resolveMessages,
   shouldValidateOnChange,
   toCssVariables,
@@ -29,11 +31,16 @@ import {
 import type { FieldErrors } from "../core";
 import type {
   ButtonField,
+  FormAppearanceProps,
+  FormClassNames,
   FormField,
+  FormPart,
   FormSetup,
+  FormStyles,
   FormSubmitHandler,
   FormValue,
   FormValues,
+  InputFormField,
   MultiSelectField,
   OptionField,
   SelectField,
@@ -45,47 +52,83 @@ interface FieldHandlers {
   blur: (name: string) => void;
 }
 
+/** Returns the `class` and `style` of one or more form parts. */
+const part = (
+  appearance: FormAppearanceProps,
+  parts: FormPart | FormPart[],
+  modifiers?: Array<string | false | undefined>,
+) => {
+  const { className, style } = partProps(appearance, parts, modifiers);
+  // Leave `style` out when empty: Vue's server renderer would print `style=""`.
+  return style
+    ? { class: className, style: style as StyleValue }
+    : { class: className };
+};
+
 const targetValue = (event: Event) =>
   (event.target as HTMLInputElement | HTMLSelectElement).value;
 
 const fieldShell = (
-  fieldId: string,
+  appearance: FormAppearanceProps,
+  field: InputFormField,
   label: string | undefined,
   error: string | undefined,
   control: VNode,
 ) =>
-  h("div", { class: "fmf-field" }, [
-    label
-      ? h(
-          "label",
-          { class: "fmf-label", for: fieldId, id: labelId(fieldId) },
-          label,
-        )
-      : null,
-    control,
-    error ? h("p", { class: "fmf-error", id: errorId(fieldId) }, error) : null,
-  ]);
+  h(
+    "div",
+    {
+      ...part(appearance, "field"),
+      "data-invalid": dataFlag(Boolean(error)),
+      "data-kind": field.kind,
+      "data-required": dataFlag(field.isRequired),
+    },
+    [
+      label
+        ? h(
+            "label",
+            {
+              ...part(appearance, "label"),
+              for: field.id,
+              id: labelId(field.id),
+            },
+            label,
+          )
+        : null,
+      control,
+      error
+        ? h("p", { ...part(appearance, "error"), id: errorId(field.id) }, error)
+        : null,
+    ],
+  );
 
 const errorAttributes = (fieldId: string, error: string | undefined) => ({
   "aria-describedby": error ? errorId(fieldId) : undefined,
   "aria-invalid": error ? "true" : "false",
 });
 
+const invalidFlag = (error: string | undefined) => ({
+  "data-invalid": dataFlag(Boolean(error)),
+});
+
 const renderInput = (
+  appearance: FormAppearanceProps,
   field: TextField,
   value: string,
   error: string | undefined,
   handlers: FieldHandlers,
 ) =>
   fieldShell(
-    field.id,
+    appearance,
+    field,
     field.label,
     error,
     h("input", {
       ...errorAttributes(field.id, error),
       "aria-label": field.label ? undefined : field.placeholder,
       "aria-required": field.isRequired ? "true" : undefined,
-      class: "fmf-input",
+      ...part(appearance, "input"),
+      ...invalidFlag(error),
       id: field.id,
       name: field.name,
       placeholder: field.placeholder,
@@ -98,6 +141,7 @@ const renderInput = (
   );
 
 const renderSelect = (
+  appearance: FormAppearanceProps,
   field: SelectField,
   value: string,
   error: string | undefined,
@@ -106,7 +150,8 @@ const renderSelect = (
 ) => {
   const placeholder = field.placeholder ?? defaultPlaceholder;
   return fieldShell(
-    field.id,
+    appearance,
+    field,
     field.label,
     error,
     h(
@@ -115,7 +160,8 @@ const renderSelect = (
         ...errorAttributes(field.id, error),
         "aria-label": field.label ? undefined : placeholder,
         "aria-required": field.isRequired ? "true" : undefined,
-        class: "fmf-select",
+        ...part(appearance, "select"),
+        ...invalidFlag(error),
         id: field.id,
         name: field.name,
         value,
@@ -134,20 +180,23 @@ const renderSelect = (
 };
 
 const renderOption = (
+  appearance: FormAppearanceProps,
   field: OptionField,
   value: string,
   error: string | undefined,
   handlers: FieldHandlers,
 ) =>
   fieldShell(
-    field.id,
+    appearance,
+    field,
     undefined,
     error,
     h(
       "fieldset",
       {
         "aria-describedby": error ? errorId(field.id) : undefined,
-        class: "fmf-options",
+        ...part(appearance, "options"),
+        ...invalidFlag(error),
         id: field.id,
         onFocusout: (event: FocusEvent) => {
           const fieldset = event.currentTarget as HTMLElement;
@@ -157,39 +206,57 @@ const renderOption = (
         },
       },
       [
-        h("legend", { class: "fmf-options-title" }, field.title),
+        h("legend", part(appearance, "optionsTitle"), field.title),
         ...field.options.map((option) =>
-          h("label", { class: "fmf-option", key: option.value }, [
-            h("input", {
-              "aria-invalid": error ? "true" : "false",
-              checked: value === option.value,
-              name: field.name,
-              required: field.isRequired,
-              type: "radio",
-              value: option.value,
-              onChange: (event: Event) =>
-                handlers.change(field.name, targetValue(event)),
-            }),
-            option.text,
-          ]),
+          h(
+            "label",
+            {
+              ...part(appearance, "option"),
+              "data-checked": dataFlag(value === option.value),
+              key: option.value,
+            },
+            [
+              h("input", {
+                "aria-invalid": error ? "true" : "false",
+                checked: value === option.value,
+                name: field.name,
+                required: field.isRequired,
+                type: "radio",
+                value: option.value,
+                onChange: (event: Event) =>
+                  handlers.change(field.name, targetValue(event)),
+              }),
+              option.text,
+            ],
+          ),
         ),
       ],
     ),
   );
 
-const renderButton = (field: ButtonField, submitting: boolean) =>
-  h(
+const renderButton = (
+  appearance: FormAppearanceProps,
+  field: ButtonField,
+  submitting: boolean,
+) => {
+  const { className, style } = partProps(appearance, "button");
+  return h(
     "button",
     {
       "aria-busy": submitting ? "true" : "false",
-      class: "fmf-button",
+      class: className,
+      "data-submitting": dataFlag(submitting),
       disabled: submitting,
       id: field.id,
-      style: field.design as StyleValue,
+      // The button's own `design` overrides the form-wide `styles.button`.
+      ...(field.design || style
+        ? { style: { ...style, ...field.design } as StyleValue }
+        : {}),
       type: "submit",
     },
     submitting ? (field.submittingCaption ?? field.caption) : field.caption,
   );
+};
 
 const MultiSelect = defineComponent({
   name: "FormMyFormMultiSelect",
@@ -199,6 +266,10 @@ const MultiSelect = defineComponent({
     error: { type: String, default: undefined },
     defaultPlaceholder: { type: String, required: true },
     handlers: { type: Object as PropType<FieldHandlers>, required: true },
+    appearance: {
+      type: Object as PropType<FormAppearanceProps>,
+      required: true,
+    },
   },
   setup(props) {
     const open = ref(false);
@@ -266,18 +337,21 @@ const MultiSelect = defineComponent({
       const { field, value, error } = props;
       const placeholder = field.placeholder ?? props.defaultPlaceholder;
       const listId = optionsId(field.id);
+      const { appearance } = props;
 
       return fieldShell(
-        field.id,
+        appearance,
+        field,
         field.label,
         error,
         h(
           "div",
           {
-            class: [
-              "fmf-multi-select",
-              { "fmf-multi-select--invalid": Boolean(error) },
-            ],
+            ...part(appearance, "multiSelect", [
+              error && "fmf-multi-select--invalid",
+            ]),
+            ...invalidFlag(error),
+            "data-open": dataFlag(open.value),
             ref: container,
             onKeydown: handleContainerKeyDown,
             onFocusout: handleContainerFocusOut,
@@ -293,7 +367,7 @@ const MultiSelect = defineComponent({
                   ? `${labelId(field.id)} ${field.id}`
                   : undefined,
                 "aria-required": field.isRequired ? "true" : undefined,
-                class: "fmf-multi-select-trigger",
+                ...part(appearance, "multiSelectTrigger"),
                 id: field.id,
                 ref: trigger,
                 type: "button",
@@ -313,7 +387,9 @@ const MultiSelect = defineComponent({
                   "span",
                   {
                     "aria-hidden": "true",
-                    class: ["fmf-arrow", { "fmf-arrow--open": open.value }],
+                    ...part(appearance, "arrow", [
+                      open.value && "fmf-arrow--open",
+                    ]),
                   },
                   "▾",
                 ),
@@ -324,7 +400,7 @@ const MultiSelect = defineComponent({
                   "div",
                   {
                     "aria-label": field.label ?? placeholder,
-                    class: "fmf-multi-select-options",
+                    ...part(appearance, "multiSelectOptions"),
                     id: listId,
                     ref: options,
                     role: "group",
@@ -333,7 +409,11 @@ const MultiSelect = defineComponent({
                   field.options.map((option) =>
                     h(
                       "label",
-                      { class: "fmf-multi-select-option", key: option.value },
+                      {
+                        ...part(appearance, "multiSelectOption"),
+                        "data-checked": dataFlag(value.includes(option.value)),
+                        key: option.value,
+                      },
                       [
                         h("input", {
                           checked: value.includes(option.value),
@@ -368,6 +448,13 @@ export default defineComponent({
   props: {
     setup: { type: Object as PropType<FormSetup>, required: true },
     initialValues: { type: Object as PropType<FormValues>, default: undefined },
+    /** Extra class names per form part, added after the `fmf-*` classes. */
+    classNames: {
+      type: Object as PropType<FormClassNames>,
+      default: undefined,
+    },
+    /** Extra inline styles per form part. */
+    styles: { type: Object as PropType<FormStyles>, default: undefined },
     /**
      * Called with the valid form values (bind it with `@submit`). Return a
      * promise to keep the submit button disabled until it settles.
@@ -388,6 +475,10 @@ export default defineComponent({
     const fields = computed(() => getInputFields(props.setup.fields));
     const messages = computed(() => resolveMessages(props.setup));
     const validateOn = computed(() => props.setup.validateOn ?? "change");
+    const appearance = computed<FormAppearanceProps>(() => ({
+      classNames: props.classNames,
+      styles: props.styles,
+    }));
 
     // Compare by content so a new object with the same values does not reset
     // what the user typed.
@@ -463,7 +554,7 @@ export default defineComponent({
 
     const renderField = (field: FormField): VNode => {
       if (field.kind === "button") {
-        return renderButton(field, submitting.value);
+        return renderButton(appearance.value, field, submitting.value);
       }
 
       const value = formData.value[field.name];
@@ -472,9 +563,16 @@ export default defineComponent({
 
       switch (field.kind) {
         case "text":
-          return renderInput(field, stringValue, error, handlers);
+          return renderInput(
+            appearance.value,
+            field,
+            stringValue,
+            error,
+            handlers,
+          );
         case "select":
           return renderSelect(
+            appearance.value,
             field,
             stringValue,
             error,
@@ -483,6 +581,7 @@ export default defineComponent({
           );
         case "multi-select":
           return h(MultiSelect, {
+            appearance: appearance.value,
             defaultPlaceholder: messages.value.multiSelectPlaceholder,
             error,
             field,
@@ -491,44 +590,65 @@ export default defineComponent({
             value: Array.isArray(value) ? value : [],
           });
         case "option":
-          return renderOption(field, stringValue, error, handlers);
+          return renderOption(
+            appearance.value,
+            field,
+            stringValue,
+            error,
+            handlers,
+          );
       }
     };
 
-    return () =>
-      h("div", { class: "fmf-form", style: toCssVariables(props.setup) }, [
-        h("div", { class: "fmf-header" }, [
-          h("h2", { class: "fmf-title", id: titleId }, props.setup.title),
-          props.setup.subtitle
-            ? h("p", { class: "fmf-subtitle" }, props.setup.subtitle)
-            : null,
-        ]),
-        h(
-          "form",
-          {
-            "aria-busy": submitting.value ? "true" : "false",
-            "aria-labelledby": titleId,
-            class: "fmf-body",
-            noValidate: true,
-            onSubmit: handleSubmit,
-          },
-          props.setup.fields.map((group, index) =>
-            Array.isArray(group)
-              ? h(
-                  "div",
-                  { class: "fmf-field-group", key: `group-${index}` },
-                  group.map(renderField),
-                )
-              : renderField(group),
+    return () => {
+      const ui = appearance.value;
+      const formPart = partProps(ui, "form");
+      const rootStyle = { ...toCssVariables(props.setup), ...formPart.style };
+
+      return h(
+        "div",
+        {
+          class: formPart.className,
+          "data-submitting": dataFlag(submitting.value),
+          ...(Object.keys(rootStyle).length > 0
+            ? { style: rootStyle as StyleValue }
+            : {}),
+        },
+        [
+          h("div", part(ui, "header"), [
+            h("h2", { ...part(ui, "title"), id: titleId }, props.setup.title),
+            props.setup.subtitle
+              ? h("p", part(ui, "subtitle"), props.setup.subtitle)
+              : null,
+          ]),
+          h(
+            "form",
+            {
+              "aria-busy": submitting.value ? "true" : "false",
+              "aria-labelledby": titleId,
+              ...part(ui, "body"),
+              noValidate: true,
+              onSubmit: handleSubmit,
+            },
+            props.setup.fields.map((group, index) =>
+              Array.isArray(group)
+                ? h(
+                    "div",
+                    { ...part(ui, "fieldGroup"), key: `group-${index}` },
+                    group.map(renderField),
+                  )
+                : renderField(group),
+            ),
           ),
-        ),
-        generalError.value
-          ? h(
-              "p",
-              { class: "fmf-error fmf-form-error", role: "alert" },
-              generalError.value,
-            )
-          : null,
-      ]);
+          generalError.value
+            ? h(
+                "p",
+                { ...part(ui, ["error", "formError"]), role: "alert" },
+                generalError.value,
+              )
+            : null,
+        ],
+      );
+    };
   },
 });

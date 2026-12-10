@@ -1,5 +1,7 @@
 import type { ChangeEvent, FocusEvent } from "react";
 import type { OptionField } from "../../types";
+import { dataFlag } from "../../core";
+import { usePart } from "./appearance";
 import FieldShell, { errorId } from "./FieldShell";
 import type { FieldProps } from "./FieldShell";
 
@@ -10,6 +12,7 @@ export default function Option({
   onChange,
   onBlur,
 }: FieldProps<OptionField, string>) {
+  const part = usePart();
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     onChange(field.name, event.currentTarget.value);
   };
@@ -19,16 +22,21 @@ export default function Option({
   };
 
   return (
-    <FieldShell error={error} fieldId={field.id}>
+    <FieldShell error={error} field={field}>
       <fieldset
         aria-describedby={error ? errorId(field.id) : undefined}
-        className="fmf-options"
+        {...part("options")}
+        data-invalid={dataFlag(Boolean(error))}
         id={field.id}
         onBlur={handleBlur}
       >
-        <legend className="fmf-options-title">{field.title}</legend>
+        <legend {...part("optionsTitle")}>{field.title}</legend>
         {field.options.map((option) => (
-          <label className="fmf-option" key={option.value}>
+          <label
+            {...part("option")}
+            data-checked={dataFlag(value === option.value)}
+            key={option.value}
+          >
             <input
               aria-invalid={Boolean(error)}
               checked={value === option.value}

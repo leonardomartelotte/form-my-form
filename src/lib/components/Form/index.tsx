@@ -5,11 +5,14 @@ import Input from "./Input";
 import MultiSelect from "./MultiSelect";
 import Option from "./Option";
 import Select from "./Select";
+import { AppearanceContext } from "./appearance";
 import {
   cloneValues,
+  dataFlag,
   getFieldError,
   getInputFields,
   isPromiseLike,
+  partProps,
   resolveMessages,
   shouldValidateOnChange,
   toCssVariables,
@@ -17,10 +20,17 @@ import {
   withFieldError,
 } from "../../core";
 import type { FieldErrors } from "../../core";
-import type { FormField, FormProps, FormValue, FormValues } from "../../types";
+import type {
+  FormAppearanceProps,
+  FormField,
+  FormPart,
+  FormProps,
+  FormValue,
+  FormValues,
+} from "../../types";
 
 export default function Form(props: FormProps) {
-  const { setup, initialValues } = props;
+  const { setup, initialValues, classNames, styles } = props;
   const submitHandler = props.onSubmit ?? props.submittedData;
   const validateOn = setup.validateOn ?? "change";
 
@@ -33,7 +43,16 @@ export default function Form(props: FormProps) {
 
   const fields = useMemo(() => getInputFields(setup.fields), [setup.fields]);
   const messages = resolveMessages(setup);
-  const colorStyles = toCssVariables(setup) as CSSProperties;
+  const appearance = useMemo<FormAppearanceProps>(
+    () => ({ classNames, styles }),
+    [classNames, styles],
+  );
+  const part = (parts: FormPart | FormPart[]) => {
+    const { className, style } = partProps(appearance, parts);
+    return { className, style: style as CSSProperties | undefined };
+  };
+  const formPart = partProps(appearance, "form");
+  const rootStyle = { ...toCssVariables(setup), ...formPart.style };
 
   // Compare by content so an inline `initialValues` object does not reset the
   // form on every parent render.
@@ -143,35 +162,45 @@ export default function Form(props: FormProps) {
   };
 
   return (
-    <div className="fmf-form" style={colorStyles}>
-      <div className="fmf-header">
-        <h2 className="fmf-title" id={titleId}>
-          {setup.title}
-        </h2>
-        {setup.subtitle && <p className="fmf-subtitle">{setup.subtitle}</p>}
-      </div>
-      <form
-        aria-busy={submitting}
-        aria-labelledby={titleId}
-        className="fmf-body"
-        noValidate
-        onSubmit={handleSubmit}
+    <AppearanceContext.Provider value={appearance}>
+      <div
+        className={formPart.className}
+        data-submitting={dataFlag(submitting)}
+        style={
+          Object.keys(rootStyle).length > 0
+            ? (rootStyle as CSSProperties)
+            : undefined
+        }
       >
-        {setup.fields.map((group, index) =>
-          Array.isArray(group) ? (
-            <div className="fmf-field-group" key={`group-${index}`}>
-              {group.map(renderField)}
-            </div>
-          ) : (
-            renderField(group)
-          ),
+        <div {...part("header")}>
+          <h2 {...part("title")} id={titleId}>
+            {setup.title}
+          </h2>
+          {setup.subtitle && <p {...part("subtitle")}>{setup.subtitle}</p>}
+        </div>
+        <form
+          aria-busy={submitting}
+          aria-labelledby={titleId}
+          {...part("body")}
+          noValidate
+          onSubmit={handleSubmit}
+        >
+          {setup.fields.map((group, index) =>
+            Array.isArray(group) ? (
+              <div {...part("fieldGroup")} key={`group-${index}`}>
+                {group.map(renderField)}
+              </div>
+            ) : (
+              renderField(group)
+            ),
+          )}
+        </form>
+        {generalError && (
+          <p {...part(["error", "formError"])} role="alert">
+            {generalError}
+          </p>
         )}
-      </form>
-      {generalError && (
-        <p className="fmf-error fmf-form-error" role="alert">
-          {generalError}
-        </p>
-      )}
-    </div>
+      </div>
+    </AppearanceContext.Provider>
   );
 }

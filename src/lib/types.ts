@@ -41,6 +41,57 @@ export interface FormColors {
 
 export type FormColorOverrides = Partial<FormColors>;
 
+/** Size and shape tokens, written as CSS lengths such as `"12px"` or `"1rem"`. */
+export interface FormSizes {
+  /** Corner radius of the form surface. */
+  formRadius: string;
+  /** Inner spacing of the form surface. */
+  formPadding: string;
+  /** Vertical spacing between the header and fields. */
+  gap: string;
+  /** Corner radius of inputs, selects, multi-selects, menus, and option groups. */
+  fieldRadius: string;
+  /** Minimum height of inputs, selects, and multi-selects. */
+  fieldHeight: string;
+  /** Corner radius of the submit button. */
+  buttonRadius: string;
+}
+
+export type FormSizeOverrides = Partial<FormSizes>;
+
+/**
+ * Elements of the form that accept extra classes and styles. Each part always
+ * keeps its `fmf-*` class; for example `input` is the `.fmf-input` element.
+ */
+export type FormPart =
+  | "form"
+  | "header"
+  | "title"
+  | "subtitle"
+  | "body"
+  | "fieldGroup"
+  | "field"
+  | "label"
+  | "input"
+  | "select"
+  | "multiSelect"
+  | "multiSelectTrigger"
+  | "arrow"
+  | "multiSelectOptions"
+  | "multiSelectOption"
+  | "options"
+  | "optionsTitle"
+  | "option"
+  | "button"
+  | "error"
+  | "formError";
+
+/** Extra class names per form part, added after the built-in `fmf-*` class. */
+export type FormClassNames = Partial<Record<FormPart, string>>;
+
+/** Extra inline styles per form part. */
+export type FormStyles = Partial<Record<FormPart, FormStyle>>;
+
 export interface FormOption {
   text: string;
   value: string;
@@ -130,6 +181,7 @@ export interface FormSetup {
   messages?: Partial<FormMessages>;
   validateOn?: ValidateOn;
   colors?: FormColorOverrides;
+  sizes?: FormSizeOverrides;
   fields: FormFieldGroup[];
 }
 
@@ -139,7 +191,13 @@ export interface FormSetup {
  */
 export type FormSubmitHandler = (data: FormValues) => void | Promise<unknown>;
 
-interface BaseFormProps {
+/** Extra classes and inline styles for the parts of the form. */
+export interface FormAppearanceProps {
+  classNames?: FormClassNames;
+  styles?: FormStyles;
+}
+
+interface BaseFormProps extends FormAppearanceProps {
   setup: FormSetup;
   initialValues?: FormValues;
 }

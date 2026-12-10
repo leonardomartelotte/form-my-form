@@ -8,7 +8,6 @@
 
 The project supports Node.js 22.22+, 24.15+, and 26+ (enforced by `devEngines`); CI runs on Node 22, 24, and 26. When adding a release line or a dependency with a stricter `engines` range, keep `devEngines`, the CI matrix, `.nvmrc`, and the README in sync.
 
-
 - `npm run dev` starts the Vite demo.
 - `npm test` runs the Vitest suite once.
 - `npm run typecheck` checks the application, library, and tests.
@@ -21,7 +20,9 @@ The project supports Node.js 22.22+, 24.15+, and 26+ (enforced by `devEngines`);
 - Put behavior that both frameworks need in `src/lib/core.ts`, and keep the React and Vue components rendering the same markup, classes, and ARIA attributes. Shared types must not import from `react` or `vue`.
 - Add or update tests for both frameworks when changing validation, field interactions, submission data, or color behavior.
 - Keep the library stylesheet in `src/lib/index.css`. Consumers import the published stylesheet separately with `import "form-my-form/style.css"`.
-- Keep `FormColors`, the component's CSS custom properties, the examples, and README color reference aligned when changing theme tokens.
+- Keep `FormColors`, `FormSizes`, the `defaultColors`/`defaultSizes` in `src/lib/core.ts`, the `var()` fallbacks in `src/lib/index.css`, the examples, and the README token tables aligned when changing theme tokens (`src/lib/core.test.ts` checks the stylesheet against the defaults).
+- Default token values live only in the stylesheet as `var()` fallbacks; inline styles carry only the values passed in `setup`, so the variables stay overridable from CSS.
+- Every styled element is a `FormPart`: render its class and style through `partProps` so `classNames` and `styles` apply, keep its `fmf-*` class, and keep the `data-*` state attributes identical in React and Vue. The `fmf-*` classes and `data-*` attributes are public API; renaming or removing one is a breaking change.
 - Treat field `kind` as a discriminant and validate form data without evaluating strings or constructing executable code.
 - Use `npm run build` to validate both the package output and the demo before considering a change complete.
 

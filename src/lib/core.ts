@@ -2,8 +2,12 @@
  * Framework-agnostic form logic shared by the React and Vue components.
  */
 import type {
+  FormAppearanceProps,
   FormColors,
   FormMessages,
+  FormPart,
+  FormSizes,
+  FormStyle,
   FormSetup,
   FormValue,
   FormValues,
@@ -23,6 +27,19 @@ export const defaultColors: FormColors = {
   primaryText: "#ffffff",
   error: "#d32f2f",
   dropdownBackground: "#ffffff",
+};
+
+/**
+ * Default size tokens. Like the colors, they live in the stylesheet as
+ * `var()` fallbacks; these values document them and keep tests in sync.
+ */
+export const defaultSizes: FormSizes = {
+  formRadius: "8px",
+  formPadding: "24px",
+  gap: "12px",
+  fieldRadius: "5px",
+  fieldHeight: "44px",
+  buttonRadius: "5px",
 };
 
 export const defaultMessages: FormMessages = {
@@ -45,16 +62,80 @@ export const resolveMessages = (setup: FormSetup): FormMessages => ({
   ...setup.messages,
 });
 
-/** Converts the color palette to the `--form-*` CSS custom properties. */
+/** Converts a token name such as `fieldBorder` to `--form-field-border`. */
+export const toCssVariableName = (name: string) =>
+  `--form-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
+
+/**
+ * Converts the colors and sizes passed in `setup` to `--form-*` CSS custom
+ * properties. Defaults are not included: they live in the stylesheet as
+ * `var()` fallbacks, so the variables can also be set from CSS.
+ */
 export const toCssVariables = (setup: FormSetup): Record<string, string> =>
   Object.fromEntries(
-    Object.entries({ ...defaultColors, ...setup.colors }).map(
-      ([name, value]) => [
-        `--form-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-        value,
-      ],
-    ),
+    Object.entries({ ...setup.colors, ...setup.sizes })
+      .filter(
+        (entry): entry is [string, string] =>
+          typeof entry[1] === "string" && entry[1].trim() !== "",
+      )
+      .map(([name, value]) => [toCssVariableName(name), value]),
   );
+
+/** Built-in class of each form part. */
+export const partClasses: Record<FormPart, string> = {
+  form: "fmf-form",
+  header: "fmf-header",
+  title: "fmf-title",
+  subtitle: "fmf-subtitle",
+  body: "fmf-body",
+  fieldGroup: "fmf-field-group",
+  field: "fmf-field",
+  label: "fmf-label",
+  input: "fmf-input",
+  select: "fmf-select",
+  multiSelect: "fmf-multi-select",
+  multiSelectTrigger: "fmf-multi-select-trigger",
+  arrow: "fmf-arrow",
+  multiSelectOptions: "fmf-multi-select-options",
+  multiSelectOption: "fmf-multi-select-option",
+  options: "fmf-options",
+  optionsTitle: "fmf-options-title",
+  option: "fmf-option",
+  button: "fmf-button",
+  error: "fmf-error",
+  formError: "fmf-form-error",
+};
+
+/**
+ * Builds the class name and inline style of one or more form parts: the
+ * built-in classes first, then any modifier classes, then the caller's
+ * classes. Styles of later parts override earlier ones.
+ */
+export const partProps = (
+  appearance: FormAppearanceProps,
+  parts: FormPart | FormPart[],
+  modifiers: Array<string | false | undefined> = [],
+): { className: string; style: FormStyle | undefined } => {
+  const list = Array.isArray(parts) ? parts : [parts];
+  const className = [
+    ...list.map((part) => partClasses[part]),
+    ...modifiers,
+    ...list.map((part) => appearance.classNames?.[part]),
+  ]
+    .filter((name): name is string => Boolean(name && name.trim()))
+    .join(" ");
+  const styles = list
+    .map((part) => appearance.styles?.[part])
+    .filter((style): style is FormStyle => Boolean(style));
+  return {
+    className,
+    style: styles.length > 0 ? Object.assign({}, ...styles) : undefined,
+  };
+};
+
+/** Renders a boolean state as a present (`""`) or absent `data-*` attribute. */
+export const dataFlag = (value: boolean | undefined) =>
+  value ? "" : undefined;
 
 export const getInputFields = (fields: FormSetup["fields"]) =>
   fields

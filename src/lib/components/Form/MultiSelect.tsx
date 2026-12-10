@@ -3,10 +3,12 @@ import type { ChangeEvent, FocusEvent, KeyboardEvent } from "react";
 import type { MultiSelectField } from "../../types";
 import useClickOutside from "../../composables/useClickOutside";
 import {
+  dataFlag,
   moveOptionFocus,
   optionsId as getOptionsId,
   toggleValue,
 } from "../../core";
+import { usePart } from "./appearance";
 import FieldShell, { errorId, labelId } from "./FieldShell";
 import type { FieldProps } from "./FieldShell";
 
@@ -22,6 +24,7 @@ export default function MultiSelect({
   onBlur,
   defaultPlaceholder,
 }: MultiSelectProps) {
+  const part = usePart();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [focusFirstOption, setFocusFirstOption] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -80,9 +83,11 @@ export default function MultiSelect({
   };
 
   return (
-    <FieldShell error={error} fieldId={field.id} label={field.label}>
+    <FieldShell error={error} field={field} label={field.label}>
       <div
-        className={`fmf-multi-select${error ? " fmf-multi-select--invalid" : ""}`}
+        {...part("multiSelect", [error && "fmf-multi-select--invalid"])}
+        data-invalid={dataFlag(Boolean(error))}
+        data-open={dataFlag(dropdownOpen)}
         onBlur={handleContainerBlur}
         onKeyDown={handleContainerKeyDown}
         ref={containerRef}
@@ -96,7 +101,7 @@ export default function MultiSelect({
             field.label ? `${labelId(field.id)} ${field.id}` : undefined
           }
           aria-required={field.isRequired}
-          className="fmf-multi-select-trigger"
+          {...part("multiSelectTrigger")}
           id={field.id}
           onClick={() => setDropdownOpen((open) => !open)}
           onKeyDown={handleTriggerKeyDown}
@@ -109,7 +114,7 @@ export default function MultiSelect({
           </span>
           <span
             aria-hidden="true"
-            className={`fmf-arrow${dropdownOpen ? " fmf-arrow--open" : ""}`}
+            {...part("arrow", [dropdownOpen && "fmf-arrow--open"])}
           >
             ▾
           </span>
@@ -117,14 +122,18 @@ export default function MultiSelect({
         {dropdownOpen && (
           <div
             aria-label={field.label ?? placeholder}
-            className="fmf-multi-select-options"
+            {...part("multiSelectOptions")}
             id={optionsId}
             onKeyDown={handleOptionsKeyDown}
             ref={optionsRef}
             role="group"
           >
             {field.options.map((option) => (
-              <label className="fmf-multi-select-option" key={option.value}>
+              <label
+                {...part("multiSelectOption")}
+                data-checked={dataFlag(value.includes(option.value))}
+                key={option.value}
+              >
                 <input
                   checked={value.includes(option.value)}
                   name={field.name}

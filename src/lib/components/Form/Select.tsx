@@ -1,5 +1,7 @@
 import type { ChangeEvent } from "react";
 import type { SelectField } from "../../types";
+import { dataFlag } from "../../core";
+import { usePart } from "./appearance";
 import FieldShell, { errorId } from "./FieldShell";
 import type { FieldProps } from "./FieldShell";
 
@@ -15,19 +17,21 @@ export default function Select({
   onBlur,
   defaultPlaceholder,
 }: SelectProps) {
+  const part = usePart();
   const placeholder = field.placeholder ?? defaultPlaceholder;
   const handleChange = (event: ChangeEvent<HTMLSelectElement>) => {
     onChange(field.name, event.currentTarget.value);
   };
 
   return (
-    <FieldShell error={error} fieldId={field.id} label={field.label}>
+    <FieldShell error={error} field={field} label={field.label}>
       <select
         aria-describedby={error ? errorId(field.id) : undefined}
         aria-invalid={Boolean(error)}
         aria-label={field.label ? undefined : placeholder}
         aria-required={field.isRequired}
-        className="fmf-select"
+        {...part("select")}
+        data-invalid={dataFlag(Boolean(error))}
         id={field.id}
         name={field.name}
         onBlur={() => onBlur(field.name)}
